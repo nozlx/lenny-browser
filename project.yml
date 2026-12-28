@@ -1,0 +1,38 @@
+name: LennyBrowser
+options:
+  bundleIdPrefix: io.github.nozlx
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  LennyBrowser:
+    type: application
+    platform: iOS
+    sources:
+      - LennyBrowser
+    settings:
+      base:
+        PRODUCT_NAME: LennyBrowser
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.nozlx.lennybrowser
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+    info:
+      path: LennyBrowser/Info.plist
+      properties:
+        CFBundleDisplayName: Lenny-Browser
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: de
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsInWebContent: true
+        NSCameraUsageDescription: Webseiten können die Kamera nutzen, wenn du es erlaubst.
+        NSMicrophoneUsageDescription: Webseiten können das Mikrofon nutzen, wenn du es erlaubst.
+        NSPhotoLibraryAddUsageDescription: Damit du Bilder aus dem Netz in deinen Fotos speichern kannst.
