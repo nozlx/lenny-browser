@@ -1,0 +1,111 @@
+name: App bauen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bauen
+  cancel-in-progress: true
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+
+jobs:
+  # Baut die echte iPhone-App.
+  app:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate && xcodebuild -version
+      - name: iPhone-App bauen
+        run: |
+          set -o pipefail
+          xcodebuild -project LennyBrowser.xcodeproj -scheme LennyBrowser -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build \
+            | grep -E "error:|warning:|BUILD"
+      - name: IPA und ZIP packen
+        run: |
+          APP=build/Build/Products/Release-iphoneos/LennyBrowser.app
+          test -f "$APP/LennyBrowser" && test -f "$APP/bg5.jpg" && test -f "$APP/Assets.car"
+          mkdir -p Payload Lenny-Browser
+          cp -R "$APP" Payload/
+          zip -qry Lenny-Browser/LennyBrowser.ipa Payload
+          cp README.md Lenny-Browser/README.md
+          zip -qr Lenny-Browser-iPhone.zip Lenny-Browser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zip
+          path: Lenny-Browser-iPhone.zip
+
+  # Startet die App gleichzeitig im Simulator und macht Screenshots.
+  test:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: Simulator starten und App bauen
+        run: |
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name']][-1])")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcodebuild -project LennyBrowser.xcodeproj -scheme LennyBrowser -configuration Debug \
+            -sdk iphonesimulator -destination "id=$UDID" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD"
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Screenshots
+        run: |
+          xcrun simctl status_bar "$UDID" override --time "12:30" --batteryState charged --batteryLevel 100
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LennyBrowser.app
+          mkdir -p screenshots
+          bild() {
+            NAME=$1; WARTEN=$2; shift 2
+            xcrun simctl terminate "$UDID" io.github.nozlx.lennybrowser 2>/dev/null || true
+            xcrun simctl launch "$UDID" io.github.nozlx.lennybrowser -AppleLanguages "(de)" -AppleLocale de_DE "$@"
+            sleep "$WARTEN"
+            xcrun simctl spawn "$UDID" launchctl list | grep -q lennybrowser || { echo "App ist abgestürzt: $NAME"; exit 1; }
+            xcrun simctl io "$UDID" screenshot "screenshots/$NAME.png"
+          }
+          bild warmlaufen 15 -startStyle 5
+          rm screenshots/warmlaufen.png
+          bild 1-start 4 -startStyle 5
+          bild 2-giftmaul 4 -startStyle 7
+          bild 3-blau 4 -startStyle 6
+          bild 4-webseite 12 -startStyle 5 -oeffne de.wikipedia.org
+          bild 5-suche 12 -startStyle 5 -oeffne "lustige katzen"
+          bild 6-einstellungen 5 -startStyle 5 -zeige einstellungen
+          bild 7-tabs 5 -startStyle 1 -zeige tabs
+          bild 8-fehler 6 -startStyle 1 -oeffne gibtsnicht.invalid
+          xcrun simctl terminate "$UDID" io.github.nozlx.lennybrowser || true
+          sleep 2
+          xcrun simctl io "$UDID" screenshot screenshots/9-homescreen.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
+
+  # Nur wenn beides geklappt hat, kommt die ZIP in den Download.
+  download:
+    needs: [app, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: zip
+      - run: |
+          gh release view v1.0 >/dev/null 2>&1 || gh release create v1.0 --target "$GITHUB_SHA" --title "Lenny-Browser 1.0" --notes "ZIP laden, entpacken, der Anleitung in der README folgen."
+          gh release upload v1.0 Lenny-Browser-iPhone.zip --clobber
