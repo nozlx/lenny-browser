@@ -58,6 +58,8 @@ struct Kopf: View {
 struct LennyHintergrund: View {
     let style: LennyStyle
     var dunkel: Double = 0.2
+    /// Schiebt das Bild nach oben, damit die Leiste unten den Mund nicht verdeckt.
+    var hoch: Double = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -66,6 +68,8 @@ struct LennyHintergrund: View {
                 .scaledToFill()
                 .frame(width: geo.size.width, height: geo.size.height)
                 .clipped()
+                .offset(y: -geo.size.height * hoch)
+                .background(Color.black)
                 .overlay(Color.black.opacity(dunkel))
         }
         .ignoresSafeArea()

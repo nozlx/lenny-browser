@@ -80,7 +80,7 @@ struct TabAnsicht: View {
 
     var body: some View {
         ZStack {
-            LennyHintergrund(style: style)
+            LennyHintergrund(style: style, hoch: 0.07)
 
             VStack(spacing: 0) {
                 ZStack {

@@ -28,23 +28,28 @@ struct Startseite: View {
             }
             Text(privat ? "Privat. Lenny sagt nix weiter." : style.spruch)
                 .font(.headline)
-            Spacer(minLength: 12)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 14) {
-                ForEach(kacheln, id: \.name) { k in
-                    Button {
-                        if let url = URL(string: k.adresse) { oeffnen(url) }
-                    } label: {
-                        VStack(spacing: 6) {
-                            Kopf(style: .mit(id: k.kopf), size: 54)
-                            Text(k.name).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            // Eine Reihe oben zum Wischen, damit das Gesicht frei bleibt.
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(kacheln, id: \.name) { k in
+                        Button {
+                            if let url = URL(string: k.adresse) { oeffnen(url) }
+                        } label: {
+                            VStack(spacing: 6) {
+                                Kopf(style: .mit(id: k.kopf), size: 50)
+                                Text(k.name).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            }
+                            .frame(width: 70)
                         }
-                        .frame(maxWidth: .infinity)
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
+                .padding(12)
             }
-            .padding(14)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26))
+            .clipShape(RoundedRectangle(cornerRadius: 26))
+            .padding(.top, 10)
+            Spacer(minLength: 0)
         }
         .shadow(color: .black.opacity(0.45), radius: 8)
         .foregroundStyle(.white)
